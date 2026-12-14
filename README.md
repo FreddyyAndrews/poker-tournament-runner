@@ -1,13 +1,41 @@
 # Poker Tournament Runner
 
-A toolkit for running No-Limit Texas Hold'em bot competitions.
+A platform for running No-Limit Texas Hold'em bot competitions. It takes in a folder of submitted bots, sandboxes them, plays them against each other over hundreds of thousands of hands in round robins and brackets, and shows the whole thing live in a web UI. It also gives AI agents what they need to build poker bots: a fixed-seed benchmark to tell whether a change helped, and an MCP endpoint so an LLM can take a seat at the table.
 
-- **Participants** write a bot against a one-function template, then test it locally, watch it play and dig into its decisions.
-- **Organizers** load every submission and run heads-up matches and tournaments in many formats, with replayable, verifiable results and a spectator-friendly UI.
+I built it for the poker bot hackathon I organized at the University of Ottawa in November 2026, on top of the poker engine and sandbox from [Fullhouse Engine](https://github.com/mbatv/fullhouse-engine).
 
-Forked from [fullhouse-engine](https://github.com/uzlez/fullhouse-engine) (MIT), which provides the poker engine, Docker sandbox, validator and reference bots.
+<p align="center"><img src="docs/images/live-table.gif" width="900" alt="A live six-bot table in the web UI, with standings and the hand log beside it"></p>
+
+## The hackathon
+
+The tournament ran on this platform at a one-day hackathon with IEEE uOttawa, sponsored by Larus Technologies, where more than 30 participants wrote bots against a single `decide()` function. Larus ran it as a hiring event, and several participants went on to job interviews.
+
+- **Qualifier:** 21 bots played 16 complete duplicate round robins in under an hour: 6,720 matches and about 348,000 hands, with every bot sandboxed in Docker.
+- **Final:** the top four played a heads-up knockout bracket on the big screen, with commentary from a professional poker player.
+- **Side prizes:** the biggest bluffer, the weakest hand to win a showdown, the most chips won with 7-2 and the biggest comeback were all mined from the match logs and shown on a live scoreboard.
+
+<p align="center"><img src="docs/images/hackathon-crowd.jpg" width="340" alt="Participants watching the live qualifier standings on the projector"></p>
+
+<p align="center">
+  <img src="docs/images/hackathon-qualifier-standings.png" width="49%" alt="Final qualifier standings, with points, win-loss-draw record, chips won and bb/100 for each bot">
+  <img src="docs/images/hackathon-side-prizes.png" width="49%" alt="Side prizes from the match logs: biggest bluffer, lowest winning showdown and most won off 7-2">
+</p>
+
+## What I built on top of Fullhouse Engine
+
+Fullhouse Engine provides the core game engine, the Docker sandbox, a validator and reference bots. I wrote 95 of the repo's 129 commits, adding about 8,000 lines of Python for the tournament system and server, a 4,300-line React and TypeScript UI, and 4,400 lines of tests.
+
+- **Tournament formats:** single tables of 2 to 9 bots, duplicate heads-up matches, round robins, single-elimination brackets, multi-table freezeouts, a time-boxed qualifier that plays as many full round robins as fit in the time, and series that repeat any format with 95% confidence intervals on each bot's win rate.
+- **Fair, checkable results:** duplicate matches replay the same cards with the seats swapped to cancel out the luck of the deal. Every match is seeded and logged, and `poker verify` replays any match or tournament through the engine to check the cards, chips and standings and catch any edit to the logs.
+- **Server and live UI:** a FastAPI server runs every match as a background job and streams events live. The React UI shows live tables with animated chips, replays with a decision inspector, bracket trees, round robin grids, series results and the side prizes. Humans can play a seat in the browser.
+- **Building bots with AI agents:** an MCP endpoint lets LLMs such as Claude Code start matches, claim seats and play bots, humans or each other. `poker bench` scores a bot against fixed seeds with 95% confidence intervals and keeps a history per code version. A gauntlet of frozen champion bots and a shared, rate-limited proxy to Slumbot and GTO Wizard give strong opponents. A Claude Code skill gives each agent its own git worktree to build a bot in.
+- **Running a competition:** sandbox limits on CPU, memory, time and network for every bot, a validator and intake step for submissions, an agent skill that reviews submissions for rule-breaking the sandbox can't catch, and a starter kit for entrants published from the same core, with a fingerprint in every match log so what entrants tested against matches what the tournament ran.
+
+<p align="center"><img src="docs/images/bracket.png" width="900" alt="An eight-bot bracket in the web UI, from quarter-finals to champion"></p>
 
 ---
+
+# Documentation
 
 ## How it works
 
@@ -87,6 +115,7 @@ poker export <run-id> --bot shark                 # zip of results for one parti
 | `bracket` | Single-elimination heads-up knockout. Seeding `random` or `given`; byes go to the top seeds. Losers in a round share a place (2nd, 3rd, 5th, ...) | freezeout, `standard` blinds |
 | `round_robin` | Every pair plays heads-up. Points: win 1, draw 0.5; then chips won. Prints a head-to-head table | duplicate cash, 200 hands |
 | `mtt` | Multi-table freezeout: random seating at tables of `table_size`, tables balanced and broken as players bust, down to a final table | freezeout, `standard` blinds, 6 per table |
+| `qualifier` | Full duplicate round robins back to back, for as long as `time_budget_min` allows (or `max_cycles`). A cycle that has started always finishes and only complete cycles count. Ranked by points, then head-to-head, then bb/100; the top 4 qualify | duplicate pairs per pairing |
 
 - **In parallel:** `--workers N` plays up to N matches at once (a series: N runs). `--workers max` plays every match the tournament allows at once: a round robin all together, a bracket a whole round at a time (the next round waits for it), every table of a multi-table, and for a series one run per CPU. With more matches than CPUs, slow bots may hit their time limit. Seeds don't depend on it, so the results are the same at any setting.
 - **Settings:** `bots`, `names`, `mode` (`fixed`/`cash`/`freezeout`), `hands`, `starting_stack`, `blinds`, `time_limit_ms`, `seed`, `table_size`, `duplicate`, `seeding`, plus `runs`, `workers` and `docker`. Command-line flags override the config file.
@@ -410,7 +439,8 @@ sandbox/        Legacy match runner from Full House Engine (sandbox/match.py)
 bots/           Reference bots and starter template
 my_bots/        Your bots (found by name, as are other worktrees' my_bots/)
 tests/          Engine, runner and arena tests
-.claude/skills/ Agent skills: build-poker-bot, verify-poker-runner
+.claude/skills/ Agent skills: build-poker-bot, review-submissions, verify-poker-runner
+docs/images/    Screenshots and photos used in this README
 data/runs/      Match logs (gitignored)
 data/bench/     Bench history per bot (gitignored)
 demo.py         Upstream demo script
@@ -428,4 +458,4 @@ Bug reports, fixes and new reference bots are welcome. Open an issue or a pull r
 
 MIT. See [LICENSE](LICENSE).
 
-Forked from [fullhouse-engine](https://github.com/uzlez/fullhouse-engine) by the Fullhouse Hackathon team, also MIT. Their copyright notice is kept in [LICENSE](LICENSE) and must stay in copies of this project.
+Forked from [fullhouse-engine](https://github.com/mbatv/fullhouse-engine) by the Fullhouse Hackathon team, also MIT. Their copyright notice is kept in [LICENSE](LICENSE) and must stay in copies of this project.
