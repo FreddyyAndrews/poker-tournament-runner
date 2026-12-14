@@ -2,24 +2,128 @@
 
 A platform for running No-Limit Texas Hold'em bot competitions. It takes in a folder of submitted bots, sandboxes them, plays them against each other over hundreds of thousands of hands in round robins and brackets, and shows the whole thing live in a web UI. It also gives AI agents what they need to build poker bots: a fixed-seed benchmark to tell whether a change helped, and an MCP endpoint so an LLM can take a seat at the table.
 
-I built it for the poker bot hackathon I organized at the University of Ottawa in November 2026, on top of the poker engine and sandbox from [Fullhouse Engine](https://github.com/mbatv/fullhouse-engine).
+I built it for the poker bot hackathon I organized at the University of Ottawa in November 2026 ([how the tournament played out](#the-tournament-november-21-2026)), on top of the poker engine and sandbox from [Fullhouse Engine](https://github.com/mbatv/fullhouse-engine).
 
 <p align="center"><img src="docs/images/live-table.gif" width="900" alt="A live six-bot table in the web UI, with standings and the hand log beside it"></p>
 
-## The hackathon
+## The tournament: November 21, 2026
 
-The tournament ran on this platform at a one-day hackathon with IEEE uOttawa, sponsored by Larus Technologies, where more than 30 participants wrote bots against a single `decide()` function. Larus ran it as a hiring event, and several participants went on to job interviews.
-
-- **Qualifier:** 21 bots played 16 complete duplicate round robins in under an hour: 6,720 matches and about 348,000 hands, with every bot sandboxed in Docker.
-- **Final:** the top four played a heads-up knockout bracket on the big screen, with commentary from a professional poker player.
-- **Side prizes:** the biggest bluffer, the weakest hand to win a showdown, the most chips won with 7-2 and the biggest comeback were all mined from the match logs and shown on a live scoreboard.
+The runner's first real use was a one-day poker bot hackathon at the University of Ottawa, run with IEEE uOttawa and sponsored by Larus Technologies. More than 30 participants spent the day writing heads-up bots against a single `decide()` function, and Larus ran it as a hiring event, with several participants going on to job interviews. Everything below comes from that evening's match logs.
 
 <p align="center"><img src="docs/images/hackathon-crowd.jpg" width="340" alt="Participants watching the live qualifier standings on the projector"></p>
 
+### Intake
+
+21 teams submitted a bot through a GitHub repo. At 6:46 pm `poker intake` cloned every repo, ran each bot through the validator and a 30-hand smoke test in the Docker sandbox, and accepted all 21 within seven minutes.
+
+### Format
+
+- **Qualifier:** every pair of bots played a duplicate pair of heads-up freezeouts (10,000 chips each, blinds rising every 20 hands), the second with the same cards and the seats swapped. One full round robin is 420 matches. The qualifier played as many complete round robins as fit in a 60-minute budget, which came to 16 cycles: 6,720 matches and 348,032 hands in 58 minutes. A pairing counted as a win for whoever was up on chips across its two legs.
+- **Final:** the top four on points played a heads-up knockout bracket on the projector, with commentary from a professional poker player.
+
+### The bots
+
+| Place | Bot | Strategy | bb/100 |
+|---|---|---|---|
+| 1 | im_just_in_mech_eng | Preflop equity tables and push/fold ranges built offline, adjusted during the match by counters on the opponent's play | 71.0 |
+| 2 | supersonic_maniac | Belief search: a Bayesian range over all 1,326 opponent hands from an action model fitted offline, with solver preflop charts | 93.9 |
+| 3 | 404_chips_not_found | Calibrated preflop equities and push/fold, with counter-strategies for tight and limp-shoving opponents, and a 7-2 shove aimed at the side prize | 52.1 |
+| 4 | redteamers007 | Equilibrium push/fold and a hand-class equity matrix, with an exploit layer driven by the opponent's measured frequencies | 41.9 |
+| 5 | humble_raccoon | Monte Carlo equity against the opponent's modelled range, with exploit rules from VPIP, PFR and fold-to-bet stats | 42.1 |
+| 6 | ohwow | Expected-value decisions from an opponent model, plus a bet-size tell that it flips once the opponent learns to exploit it | 42.3 |
+| 7 | the_nuts | Nash push/fold charts and river equity, with an opponent tracker that reads shown-down hands and shoves | 26.6 |
+| 8 | huff_and_even_more_puff | Tight-aggressive, scoring every action and bet size by EV against the opponent's estimated range | 16.5 |
+| 9 | gocat | Cycles through six modes (exploit, pressure, value, bluff-catch, gear shift, GTO) and keeps whichever is winning | 45.7 |
+| 10 | poker_all_in | A strategy table trained offline over a simplified betting abstraction, shifted toward the opponent's tendencies | 28.5 |
+| 11 | all_in_stars | Two bots in one, switched per opponent: a 6.7-billion-iteration MCCFR blueprint with river solving, and a Monte Carlo exploiter | 7.4 |
+| 12 | poker_master_ish | Starting-hand rankings and a 10bb push/fold chart, weighted by how the opponent has responded | 1.0 |
+| 13 | pufferfish | Equity conditioned on the opponent's betting line, with a tuned shove-or-fold game | -6.4 |
+| 14 | max | Opponent stats that narrow the opponent's range, and an EV test for bluff-raising postflop bets | -15.8 |
+| 15 | 72_offsuit | Bayesian range narrowing from every bet size, with Monte Carlo equity and fold equity, played hyper-aggressively | -110.9 |
+| 16 | chris_moneymaker | 54 lines: check when free, otherwise go all-in with more than 50% Monte Carlo equity and fold the rest | -73.1 |
+| 17 | uo_monte | Monte Carlo runouts with stack-aware heuristic ranges and selective river value bets | -21.8 |
+| 18 | mibot | Monte Carlo equity against pot odds with a safety margin, and a capped exploit layer | -73.2 |
+| 19 | abdul | Hand tiers, push/fold tables and time-capped Monte Carlo equity with board analysis | -79.6 |
+| 20 | gamepigeon | A preflop equity table and Monte Carlo equity, adjusted by the opponent's fold and all-in rates | -140.2 |
+| 21 | pokerihardlyknowher | Monte Carlo equity and call EV, with a per-opponent bluff rate learned from showdowns | -141.1 |
+
+Places are by qualifier points, so a bot can place above one with a higher bb/100.
+
+### How the qualifier played out
+
+The race for the final was close. The top four finished on 225, 222, 214 and 204 points, and humble_raccoon missed the last spot by 2.5 points. im_just_in_mech_eng topped the table, but supersonic_maniac won more chips per hand (93.9 bb/100 against 71.0) and edged it head to head.
+
 <p align="center">
-  <img src="docs/images/hackathon-qualifier-standings.png" width="49%" alt="Final qualifier standings, with points, win-loss-draw record, chips won and bb/100 for each bot">
-  <img src="docs/images/hackathon-side-prizes.png" width="49%" alt="Side prizes from the match logs: biggest bluffer, lowest winning showdown and most won off 7-2">
+  <img src="docs/images/hackathon-qualifier-standings.png" width="49%" alt="Final qualifier standings, with points, win-draw-loss record, chips won and bb/100 for each bot">
+  <img src="docs/images/hackathon-head-to-head.png" width="49%" alt="Head-to-head grid of every pairing's record across the 16 cycles">
 </p>
+
+Among the top six, the results weren't transitive (bb/100 for the row bot against the column bot):
+
+| | im_just | supersonic | 404_chips | redteamers | humble_raccoon | ohwow |
+|---|---|---|---|---|---|---|
+| **im_just_in_mech_eng** | | -7.7 | +20.0 | +21.2 | +4.9 | +46.9 |
+| **supersonic_maniac** | +7.7 | | +20.1 | +49.3 | +114.2 | +10.9 |
+| **404_chips_not_found** | -20.0 | -20.1 | | +9.3 | +5.6 | +53.0 |
+| **redteamers007** | -21.2 | -49.3 | -9.3 | | +2.6 | -12.7 |
+| **humble_raccoon** | -4.9 | -114.2 | -5.6 | -2.6 | | +7.3 |
+| **ohwow** | -46.9 | -10.9 | -53.0 | +12.7 | -7.3 | |
+
+A few matchups stood out:
+
+- **The simplest bot beat the runner-up.** chris_moneymaker, 54 lines of shove-or-fold, beat supersonic_maniac by 120 bb/100 and poker_all_in by 218 bb/100, and won more of its pairings against supersonic_maniac than it lost. It still finished 16th, losing heavily to most of the rest of the field.
+- **Aggression has a price.** 72_offsuit three-bet 63% of the time when given the chance and bluffed 378 times per 1,000 hands, more than double any other bot. The top two took about 390 bb/100 off it.
+- **supersonic_maniac had humble_raccoon's number:** +114 bb/100, and humble_raccoon didn't win any of their 16 pairings (6 draws, 10 losses).
+
+<details>
+<summary>Playing styles of all 21 bots, over the whole qualifier</summary>
+
+| Bot | VPIP | PFR | 3-bet | Aggression | Showdowns won | Bluffs per 1,000 hands | Think time per decision |
+|---|---|---|---|---|---|---|---|
+| im_just_in_mech_eng | 65% | 45% | 8% | 2.9 | 56% | 71 | 2.1 ms |
+| supersonic_maniac | 73% | 39% | 11% | 4.2 | 58% | 174 | 6.0 ms |
+| 404_chips_not_found | 67% | 47% | 10% | 2.5 | 57% | 83 | 1.3 ms |
+| redteamers007 | 66% | 44% | 14% | 2.9 | 59% | 58 | 0.7 ms |
+| humble_raccoon | 79% | 21% | 0% | 3.0 | 56% | 105 | 41.3 ms |
+| ohwow | 73% | 46% | 9% | 3.6 | 54% | 142 | 5.7 ms |
+| the_nuts | 55% | 41% | 11% | 9.0 | 61% | 105 | 8.2 ms |
+| huff_and_even_more_puff | 58% | 34% | 12% | 5.1 | 60% | 100 | 30.5 ms |
+| gocat | 73% | 58% | 34% | 4.3 | 55% | 56 | 19.0 ms |
+| poker_all_in | 68% | 40% | 21% | 3.2 | 66% | 129 | 0.7 ms |
+| all_in_stars | 70% | 41% | 16% | 1.6 | 48% | 7 | 9.7 ms |
+| poker_master_ish | 78% | 43% | 9% | 0.9 | 66% | 10 | 22.2 ms |
+| pufferfish | 62% | 26% | 3% | 1.5 | 55% | 0 | 1.0 ms |
+| max | 63% | 37% | 5% | 2.3 | 63% | 92 | 12.6 ms |
+| 72_offsuit | 85% | 60% | 63% | 6.9 | 37% | 378 | 53.9 ms |
+| chris_moneymaker | 35% | 34% | 40% | 121 | 72% | 0 | 1.0 ms |
+| uo_monte | 56% | 43% | 6% | 0.9 | 63% | 0 | 1.2 ms |
+| mibot | 68% | 25% | 4% | 1.9 | 47% | 54 | 2.4 ms |
+| abdul | 62% | 35% | 7% | 1.4 | 51% | 12 | 1.9 ms |
+| gamepigeon | 75% | 39% | 14% | 1.2 | 46% | 0 | 5.9 ms |
+| pokerihardlyknowher | 79% | 3% | 2% | 1.1 | 45% | 0 | 4.1 ms |
+
+VPIP is the share of hands where the bot put chips in voluntarily, PFR the share where it raised preflop, and aggression is postflop bets and raises per call. A bluff is a bet or raise after the flop, with under 40% equity against a random hand, that wins the pot without a showdown.
+
+</details>
+
+### Side prizes and highlights
+
+Prizes for the most entertaining play were mined from the logs and shown on a live scoreboard during the qualifier. supersonic_maniac was the biggest bluffer, all_in_stars won the lowest winning showdown with king-high, 404_chips_not_found won the most chips off 7-2, and 72_offsuit had the biggest comeback.
+
+<p align="center">
+  <img src="docs/images/hackathon-side-prizes.png" width="700" alt="Side prize leaderboards from the qualifier: biggest bluffer, lowest winning showdown and most won off 7-2">
+</p>
+
+- **Biggest comeback:** on the second hand of a match, 72_offsuit was down to 100 of the 20,000 chips in play against pufferfish, half a percent, and came back to win it.
+- **Best hands:** of about 76,000 showdowns, at least 4 were won with a royal flush, 49 with a straight flush and 160 with quads.
+- **Duplicate at work:** in one pairing, 72_offsuit made a king-high straight flush holding K♠ J♦, and in the second leg gamepigeon was dealt the same cards and made the same straight flush. That's the point of duplicate matches: each bot gets the other's luck.
+- **Match lengths:** the longest match lasted 176 hands, and 119 ended on the very first hand with an all-in.
+
+### The final
+
+In the semifinals, im_just_in_mech_eng knocked out redteamers007 in 100 hands, and supersonic_maniac knocked out 404_chips_not_found in 72.
+
+The final lasted one hand. supersonic_maniac raised preflop with J♦ 7♦ and im_just_in_mech_eng called with 8♥ 6♥. The flop came A♣ 9♦ 6♦, giving im_just_in_mech_eng a pair of sixes and supersonic_maniac a flush draw. supersonic_maniac bet the flop and the turn (7♣), and im_just_in_mech_eng called both. The 5♦ on the river completed both hands: a straight, five to nine, for im_just_in_mech_eng and a jack-high flush for supersonic_maniac. im_just_in_mech_eng bet 1,889, supersonic_maniac moved all in, im_just_in_mech_eng called, and the flush took all 20,000 chips. supersonic_maniac won the tournament.
 
 ## What I built on top of Fullhouse Engine
 
